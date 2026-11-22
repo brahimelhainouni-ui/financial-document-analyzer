@@ -5,35 +5,24 @@ import ollama
 from pathlib import Path
 
 
-# Page configuration
 st.set_page_config(
     page_title="Financial Document Analyzer",
-    page_icon="📊",
     layout="wide"
 )
 
 
-# Load financial data
 @st.cache_data
 def load_data():
     file_path = Path(__file__).parent / "data.csv"
     data = pd.read_csv(file_path)
 
-    required_columns = [
-        "Year",
-        "Revenue",
-        "Net_Income",
-        "Debt"
-    ]
+    required_columns = ["Year", "Revenue", "Net_Income", "Debt"]
 
     for column in required_columns:
         if column not in data.columns:
             raise ValueError(f"Missing column: {column}")
 
-    for column in required_columns:
-        data[column] = pd.to_numeric(
-            data[column], errors="coerce"
-        )
+        data[column] = pd.to_numeric(data[column], errors="coerce")
 
     data = data.dropna(subset=required_columns)
     data = data.sort_values("Year").reset_index(drop=True)
@@ -41,24 +30,18 @@ def load_data():
     if data.empty:
         raise ValueError("The CSV file contains no valid data.")
 
-    data["Revenue_Growth"] = (
-        data["Revenue"].pct_change() * 100
-    )
+    data["Revenue_Growth"] = data["Revenue"].pct_change() * 100
 
     data["Profit_Margin"] = (
-        data["Net_Income"]
-        / data["Revenue"].where(data["Revenue"] != 0)
+        data["Net_Income"] / data["Revenue"].where(data["Revenue"] != 0)
     ) * 100
 
-    data["Debt_Growth"] = (
-        data["Debt"].pct_change() * 100
-    )
+    data["Debt_Growth"] = data["Debt"].pct_change() * 100
 
     return data
 
 
 def generate_ai_analysis(data):
-
     financial_data = data.round(2).to_string(index=False)
 
     response = ollama.chat(
@@ -66,34 +49,25 @@ def generate_ai_analysis(data):
         messages=[
             {
                 "role": "system",
-                "content": """
-                You are a financial data analyst.
-
-                Analyze the provided financial data.
-                Explain:
-                1. Revenue development
-                2. Profit margin
-                3. Debt development
-                4. Potential risks and opportunities
-
-                Use only the provided figures.
-                Do not invent financial information.
-                Write in clear and professional English.
-                """
+                "content": (
+                    "You are a financial data analyst. "
+                    "Analyze the provided data and explain revenue development, "
+                    "profit margin, debt development, and potential risks. "
+                    "Use only the available figures. Do not invent information. "
+                    "Write in clear and professional English."
+                )
             },
             {
                 "role": "user",
-                "content": (
-                    "Analyze the following financial data:\n"
-                    + financial_data
-                )
+                "content": f"Analyze the following financial data:\n{financial_data}"
             }
         ]
     )
 
     return response["message"]["content"]
-# Dashboard title
-st.title("📊 Financial Document Analyzer")
+
+
+st.title("Financial Document Analyzer")
 
 st.write(
     "Analyze financial data and monitor important "
@@ -101,7 +75,6 @@ st.write(
 )
 
 
-# Handle loading errors
 try:
     data = load_data()
 
@@ -114,7 +87,6 @@ except (ValueError, pd.errors.ParserError) as error:
     st.stop()
 
 
-# Latest financial metrics
 latest_year = data.iloc[-1]
 
 st.subheader(f"Key Metrics – {int(latest_year['Year'])}")
@@ -151,7 +123,6 @@ col4.metric(
 )
 
 
-# Financial data table
 st.subheader("Financial Data")
 
 st.dataframe(
@@ -161,52 +132,42 @@ st.dataframe(
 )
 
 
-# Revenue and income chart
-st.subheader("Revenue and Net Income Development")
+st.subheader("Revenue Development")
 
-chart_data = data.set_index("Year")[
-    ["Revenue", "Net_Income"]
-]
-
-st.line_chart(chart_data)
+revenue_data = data.set_index("Year")[["Revenue"]]
+st.line_chart(revenue_data)
 
 
-# Profit margin chart
+st.subheader("Net Income Development")
+
+income_data = data.set_index("Year")[["Net_Income"]]
+st.line_chart(income_data)
+
+
 st.subheader("Profit Margin Development")
 
 margin_data = data.set_index("Year")[["Profit_Margin"]]
-
 st.line_chart(margin_data)
 
 
-# Debt development
 st.subheader("Debt Development")
 
 debt_data = data.set_index("Year")[["Debt"]]
-
 st.line_chart(debt_data)
 
-# AI Financial Analysis
 
 st.subheader("AI Financial Analysis")
 
 st.write(
-    "Generate an AI-powered analysis of your financial data "
-    "using a local LLM."
+    "Generate an analysis of your financial data using a local AI model."
 )
 
-if st.button("Generate AI Financial Analysis"):
-
+if st.button("Generate AI Analysis"):
     with st.spinner("Analyzing financial data..."):
-
         try:
             analysis = generate_ai_analysis(data)
-
             st.success("Analysis completed!")
-
             st.markdown(analysis)
 
         except Exception as error:
-            st.error(
-                f"Could not generate analysis: {error}"
-            )
+            st.error(f"Could not generate analysis: {error}")
